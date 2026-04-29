@@ -1,0 +1,226 @@
+// RouteMate — Prisma schema
+// Note: Postgres + PostGIS. Geographic columns (Point/Polygon) added via SQL
+// migration since Prisma doesn't natively type PostGIS — we keep lat/lng as
+// floats here for ORM convenience and add a PostGIS geography column + GIST
+// index in a follow-up raw migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VerificationStatus {
+  unverified
+  pending
+  approved
+  rejected
+}
+
+enum Gender {
+  male
+  female
+  other
+  undisclosed
+}
+
+enum VehicleType {
+  car
+  bike
+  cng
+}
+
+enum RouteStatus {
+  active
+  cancelled
+  expired
+}
+
+enum Recurrence {
+  one_time
+  weekdays
+  weekly
+  custom
+}
+
+enum RequestStatus {
+  pending
+  approved
+  declined
+  cancelled
+  expired
+}
+
+enum TripStatus {
+  confirmed
+  started
+  completed
+  cancelled
+}
+
+enum ReportReason {
+  spam
+  harassment
+  no_show
+  fake_profile
+  unsafe_driving
+  other
+}
+
+model User {
+  id                  String             @id @default(cuid())
+  phone               String             @unique
+  phoneVerified       Boolean            @default(false)
+  name                String?
+  photoUrl            String?
+  gender              Gender             @default(undisclosed)
+  homeArea            String?
+  verificationStatus  VerificationStatus @default(unverified)
+  ratingAvg           Float              @default(0)
+  ratingCount         Int                @default(0)
+  fcmToken            String?
+  blockedUserIds      String[]           @default([])
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  vehicles            Vehicle[]
+  verification        Verification?
+  driverRoutes        Route[]            @relation("DriverRoutes")
+  riderRequests       RideRequest[]      @relation("RiderRequests")
+  driverTrips         Trip[]             @relation("DriverTrips")
+  ratingsGiven        Rating[]           @relation("RatingsGiven")
+  ratingsReceived     Rating[]           @relation("RatingsReceived")
+  reportsFiled        Report[]           @relation("ReportsFiled")
+  reportsAgainst      Report[]           @relation("ReportsAgainst")
+}
+
+model OtpCode {
+  phone     String   @id
+  code      String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Verification {
+  id                String             @id @default(cuid())
+  userId            String             @unique
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nidFrontUrl       String
+  nidBackUrl        String
+  selfieUrl         String
+  status            VerificationStatus @default(pending)
+  reviewerNote      String?
+  submittedAt       DateTime           @default(now())
+  reviewedAt        DateTime?
+}
+
+model Vehicle {
+  id                  String      @id @default(cuid())
+  userId              String
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                VehicleType
+  makeModel           String?
+  plateNumber         String?
+  color               String?
+  registrationDocUrl  String
+  approved            Boolean     @default(false)
+  createdAt           DateTime    @default(now())
+
+  routes              Route[]
+}
+
+model Route {
+  id              String      @id @default(cuid())
+  driverId        String
+  driver          User        @relation("DriverRoutes", fields: [driverId], references: [id])
+  vehicleId       String
+  vehicle         Vehicle     @relation(fields: [vehicleId], references: [id])
+
+  originLat       Float
+  originLng       Float
+  originLabel     String
+  destLat         Float
+  destLng         Float
+  destLabel       String
+
+  departAt        DateTime
+  recurrence      Recurrence  @default(one_time)
+  recurrenceDays  Int[]       @default([])  // 0=Sun..6=Sat for weekly/custom
+  seatsAvailable  Int
+  vehicleType     VehicleType
+  notes           String?
+
+  status          RouteStatus @default(active)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  requests        RideRequest[]
+  trips           Trip[]
+
+  @@index([status, departAt])
+  @@index([originLat, originLng])
+}
+
+model RideRequest {
+  id          String        @id @default(cuid())
+  routeId     String
+  route       Route         @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  riderId     String
+  rider       User          @relation("RiderRequests", fields: [riderId], references: [id])
+  status      RequestStatus @default(pending)
+  message     String?
+  createdAt   DateTime      @default(now())
+  decidedAt   DateTime?
+
+  trip        Trip?
+
+  @@unique([routeId, riderId])
+  @@index([status])
+}
+
+model Trip {
+  id          String      @id @default(cuid())
+  routeId     String
+  route       Route       @relation(fields: [routeId], references: [id])
+  driverId    String
+  driver      User        @relation("DriverTrips", fields: [driverId], references: [id])
+  requestId   String      @unique
+  request     RideRequest @relation(fields: [requestId], references: [id])
+  status      TripStatus  @default(confirmed)
+  startedAt   DateTime?
+  completedAt DateTime?
+  chatThreadId String?    // Firestore document id
+  createdAt   DateTime    @default(now())
+
+  ratings     Rating[]
+}
+
+model Rating {
+  id           String   @id @default(cuid())
+  tripId       String
+  trip         Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  fromUserId   String
+  fromUser     User     @relation("RatingsGiven", fields: [fromUserId], references: [id])
+  toUserId     String
+  toUser       User     @relation("RatingsReceived", fields: [toUserId], references: [id])
+  stars        Int
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  @@unique([tripId, fromUserId])
+}
+
+model Report {
+  id              String       @id @default(cuid())
+  reporterId      String
+  reporter        User         @relation("ReportsFiled", fields: [reporterId], references: [id])
+  reportedUserId  String
+  reportedUser    User         @relation("ReportsAgainst", fields: [reportedUserId], references: [id])
+  reason          ReportReason
+  details         String?
+  createdAt       DateTime     @default(now())
+}

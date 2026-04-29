@@ -1,0 +1,67 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets — never commit
+**/.env
+**/.env.local
+**/.env.*.local
+!**/.env.example
+
+# Node / TypeScript
+node_modules/
+dist/
+build/
+*.log
+*.tsbuildinfo
+
+# Prisma local artifacts
+**/prisma/migrations/dev.db*
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+flutter_*.png
+linked_*.ds
+unlinked.ds
+unlinked_spec.ds
+*.iml
+
+# Android
+mobile/android/.gradle/
+mobile/android/captures/
+mobile/android/local.properties
+mobile/android/**/GeneratedPluginRegistrant.java
+mobile/android/key.properties
+mobile/android/app/google-services.json
+mobile/android/app/release/
+
+# iOS
+mobile/ios/Pods/
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Flutter/App.framework
+mobile/ios/Flutter/flutter_assets/
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/ServiceDefinitions.json
+mobile/ios/Runner/GeneratedPluginRegistrant.*
+mobile/ios/Runner/GoogleService-Info.plist
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Generated.xcconfig
+
+# macOS / Linux / Web Flutter targets
+mobile/macos/Flutter/GeneratedPluginRegistrant.swift
+mobile/linux/flutter/generated_plugin_registrant.*
+mobile/windows/flutter/generated_plugin_registrant.*
+mobile/web/
+
+# Coverage
+coverage/
